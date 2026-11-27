@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Card,
@@ -125,6 +126,7 @@ export function RosterAssigner({
   >("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     return () => {
@@ -231,7 +233,9 @@ export function RosterAssigner({
       setInitialTeamNamesSaved(teamNames);
       setSaveStatus("success");
       announce("Roster guardado");
-      setTimeout(() => setSaveStatus("idle"), 2000);
+      // El paso 2 del stepper queda desbloqueado al llegar al dashboard; sin
+      // esto el operador quedaba en la página de roster sin link a estadísticas.
+      router.push(`/partidos/${matchId}`);
     } catch (error) {
       setSaveStatus("error");
       setSaveError(error instanceof Error ? error.message : "Error desconocido");
