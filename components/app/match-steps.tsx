@@ -26,7 +26,7 @@ export function MatchSteps({ matchId, current }: { matchId: string; current: 0 |
                   ? "border-primary bg-primary text-primary-foreground font-medium"
                   : isDone
                     ? "border-muted-foreground/30 text-muted-foreground hover:border-primary hover:text-foreground"
-                    : "border-border text-muted-foreground/50 pointer-events-none"
+                    : "border-border text-muted-foreground/70 hover:border-primary hover:text-foreground"
               }`}
             >
               {isDone ? `${index + 1}. ${step.label} ✓` : `${index + 1}. ${step.label}`}
