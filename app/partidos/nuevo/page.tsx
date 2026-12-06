@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { DriveFolderPicker } from "@/components/app/DriveFolderPicker";
+import {
+  LandmarkEditor,
+  type LandmarkOption,
+  type LandmarkPoint,
+} from "@/components/app/landmark-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,9 +19,20 @@ interface DriveFolder {
   url: string;
 }
 
+interface DriveFrame {
+  src: string;
+  videoName: string;
+  options: LandmarkOption[];
+  size: { width: number; height: number };
+}
+
 // El token dura una hora y lo usa el kernel de Kaggle cuando arranca (cola
 // incluida), así que al enviar pedimos uno con casi toda su vida por delante.
 const TOKEN_TTL_FOR_SUBMIT_MS = 50 * 60 * 1000;
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "";
+}
 
 export default function NuevoPartidoPage() {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -31,12 +47,67 @@ export default function NuevoPartidoPage() {
   const [status, setStatus] = useState<"idle" | "authorizing" | "creating" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
   const [matchId, setMatchId] = useState<string | null>(null);
+  const [frame, setFrame] = useState<DriveFrame | null>(null);
+  const [frameStatus, setFrameStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [frameError, setFrameError] = useState("");
+  const [frameVersion, setFrameVersion] = useState(0);
+  const [landmarks, setLandmarks] = useState<LandmarkPoint[]>([]);
   const busy = status === "authorizing" || status === "creating";
 
   const handleFolderSelect = (id: string, url: string) => {
     setFolder({ id, url });
+    setFrame(null);
+    setLandmarks([]);
+    setFrameStatus("idle");
+    setFrameError("");
     setStatus("idle");
     setMessage("");
+  };
+
+  const handleFrame = async () => {
+    if (!folder) {
+      setFrameStatus("error");
+      setFrameError("Primero seleccioná una carpeta de Drive");
+      return;
+    }
+    if (!clientId) {
+      setFrameStatus("error");
+      setFrameError("Falta NEXT_PUBLIC_GOOGLE_CLIENT_ID en el front.");
+      return;
+    }
+
+    setFrameStatus("loading");
+    setFrameError("");
+    try {
+      const token = await getDriveToken(clientId);
+      const res = await fetch("/v2/drive/frame", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ drive_folder_id: folder.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail?.message || data.detail || `HTTP ${res.status}`);
+      }
+      setFrame({
+        src: `data:${data.media_type};base64,${data.image_base64}`,
+        videoName: data.video_name,
+        options: data.landmarks ?? [],
+        size: { width: 0, height: 0 },
+      });
+      setLandmarks([]);
+      setFrameVersion((version) => version + 1);
+      setFrameStatus("idle");
+    } catch (err) {
+      setFrameStatus("error");
+      setFrameError(
+        errorMessage(err) ||
+          "No pudimos traer un frame del primer video. Reintentá o usá calibración automática.",
+      );
+    }
   };
 
   const handleCreate = async () => {
@@ -55,6 +126,23 @@ export default function NuevoPartidoPage() {
       setMessage("Falta NEXT_PUBLIC_GOOGLE_CLIENT_ID en el front.");
       return;
     }
+    if (calibration === "landmarks") {
+      if (!frame) {
+        setStatus("error");
+        setMessage("Primero traé un frame del primer video y marcá los puntos.");
+        return;
+      }
+      if (landmarks.length < 4) {
+        setStatus("error");
+        setMessage("Marcá al menos 4 puntos sobre el frame.");
+        return;
+      }
+      if (!frame.size.width || !frame.size.height) {
+        setStatus("error");
+        setMessage("Esperá a que termine de cargar la imagen del frame.");
+        return;
+      }
+    }
 
     setStatus("authorizing");
     setMessage("Renovando el permiso de Google Drive…");
@@ -66,10 +154,10 @@ export default function NuevoPartidoPage() {
       token = await getDriveToken(clientId, {
         minRemainingMs: TOKEN_TTL_FOR_SUBMIT_MS,
       });
-    } catch (err: any) {
+    } catch (err) {
       setStatus("error");
       setMessage(
-        err?.message ??
+        errorMessage(err) ||
           "No pudimos obtener permiso para leer la carpeta de Drive. Reintentá.",
       );
       return;
@@ -92,6 +180,15 @@ export default function NuevoPartidoPage() {
           trim_start: trimStart.trim() || "0",
           trim_end_in_last: trimEndInLast.trim() || undefined,
           calibration,
+          ...(calibration === "landmarks" && frame
+            ? {
+                landmarks: landmarks.map((point) => ({
+                  id: point.id,
+                  img_px: point.img_px,
+                })),
+                frame_size: [frame.size.width, frame.size.height],
+              }
+            : {}),
         }),
       });
 
@@ -104,9 +201,9 @@ export default function NuevoPartidoPage() {
       setMatchId(data.match_id);
       setStatus("success");
       setMessage(`Partido creado: ${data.match_id}. Procesamiento iniciado en Kaggle.`);
-    } catch (err: any) {
+    } catch (err) {
       setStatus("error");
-      setMessage(err.message || "Error desconocido");
+      setMessage(errorMessage(err) || "Error desconocido");
     }
   };
 
@@ -221,7 +318,7 @@ export default function NuevoPartidoPage() {
                 Fija (reutilizar la homografía/ROI de 2025-06-10)
               </option>
               <option value="landmarks">
-                Manual (clicks en la UI — pendiente)
+                Manual (marcar puntos sobre un frame del video)
               </option>
             </select>
             <p className="text-xs text-muted-foreground mt-1">
@@ -230,6 +327,65 @@ export default function NuevoPartidoPage() {
               gate de líneas pintadas. <code>fixed</code> solo sirve si la cámara
               está exactamente en la misma posición.
             </p>
+
+            {calibration === "landmarks" && (
+              <div className="mt-4 space-y-3 rounded-lg border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">
+                      1. Traé un frame del primer video
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Usamos el thumbnail que genera Drive. Después marcá las
+                      esquinas y puntos que se vean.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleFrame}
+                    disabled={!folder || frameStatus === "loading" || busy}
+                  >
+                    {frameStatus === "loading" && (
+                      <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
+                    )}
+                    {frame ? "Traer otro frame" : "Traer frame"}
+                  </Button>
+                </div>
+
+                {frameError && (
+                  <Alert variant="destructive">
+                    <AlertDescription className="flex items-start gap-2">
+                      <AlertCircle className="mt-0.5 h-4 w-4" />
+                      <span>{frameError}</span>
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                {frame && (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      2. Marcá al menos 4 puntos. Frame de{" "}
+                      <code>{frame.videoName}</code>.
+                    </p>
+                    <LandmarkEditor
+                      key={frameVersion}
+                      src={frame.src}
+                      options={frame.options}
+                      value={landmarks}
+                      onChange={setLandmarks}
+                      onSizeChange={(size) =>
+                        setFrame((current) =>
+                          current ? { ...current, size } : current,
+                        )
+                      }
+                      disabled={busy}
+                    />
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
