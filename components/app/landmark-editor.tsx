@@ -85,6 +85,7 @@ export function LandmarkEditor({
     onChange(next);
 
     if (nextId) setActiveId(nextId);
+    else setActiveId("");
   }
 
   function remove(id: string) {
