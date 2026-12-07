@@ -22,6 +22,8 @@ interface LandmarkEditorProps {
   value: LandmarkPoint[];
   onChange: (points: LandmarkPoint[]) => void;
   onSizeChange?: (size: { width: number; height: number }) => void;
+  /** The image could not be decoded (broken base64, blocked data URL, ...). */
+  onLoadError?: () => void;
   disabled?: boolean;
 }
 
@@ -29,13 +31,19 @@ function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
+/** Keep a click inside the image: the backend rejects x == width. */
+function clamp(value: number, limit: number): number {
+  return Math.min(Math.max(round(value), 0), Math.max(limit - 1, 0));
+}
+
 /**
  * Click landmarks on a frame.
  *
- * The image is painted with `object-contain`, but the click is converted back
- * to the image's native pixels, which is what `calibrate_match.py` expects.
- * A marker is just a position; the selected label decides which pixel id the
- * next click receives.
+ * The image fills the width with its natural aspect ratio, so its rendered
+ * box matches the frame. The click is converted back to the image's native
+ * pixels, which is what `calibrate_match.py` expects. A marker is just a
+ * position; the selected label decides which pixel id the next click
+ * receives.
  */
 export function LandmarkEditor({
   src,
@@ -43,6 +51,7 @@ export function LandmarkEditor({
   value,
   onChange,
   onSizeChange,
+  onLoadError,
   disabled = false,
 }: LandmarkEditorProps) {
   const imageRef = useRef<HTMLImageElement>(null);
@@ -78,7 +87,10 @@ export function LandmarkEditor({
     if (x < 0 || y < 0 || x >= size.width || y >= size.height) return;
 
     const next = value.filter((point) => point.id !== activeId);
-    next.push({ id: activeId, img_px: [round(x), round(y)] });
+    next.push({
+      id: activeId,
+      img_px: [clamp(x, size.width), clamp(y, size.height)],
+    });
     next.sort(
       (a, b) => (optionIndex.get(a.id) ?? 0) - (optionIndex.get(b.id) ?? 0),
     );
@@ -116,6 +128,7 @@ export function LandmarkEditor({
             className="block h-auto w-full select-none"
             draggable={false}
             onLoad={handleLoad}
+            onError={onLoadError}
           />
           {size.width > 0 &&
             value.map((point) => {
@@ -125,7 +138,7 @@ export function LandmarkEditor({
                 <span
                   key={point.id}
                   title={label}
-                  className="pointer-events-none absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[11px] font-bold text-white shadow-md"
+                  className="pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[10px] font-bold text-white shadow-md"
                   style={{
                     left: `${(point.img_px[0] / size.width) * 100}%`,
                     top: `${(point.img_px[1] / size.height) * 100}%`,
@@ -141,6 +154,16 @@ export function LandmarkEditor({
           solo los que se vean bien; el mínimo son 4. El número del marcador
           corresponde al de la lista.
         </p>
+        {options.length < 4 && (
+          <p className="text-xs text-red-600 dark:text-red-400">
+            El servidor no devolvió suficientes puntos para calibrar.
+          </p>
+        )}
+        {!activeId && options.length >= 4 && value.length < options.length && (
+          <p className="text-xs text-muted-foreground">
+            Elegí otro punto de la lista para seguir marcando.
+          </p>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-col gap-2">

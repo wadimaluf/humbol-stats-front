@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DriveFolderPicker } from "@/components/app/DriveFolderPicker";
 import {
   LandmarkEditor,
@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getDriveToken } from "@/lib/google-drive";
 import { Loader2, CheckCircle, AlertCircle } from "lucide-react";
+import { cn } from "cn";
 
 interface DriveFolder {
   id: string;
@@ -26,12 +27,55 @@ interface DriveFrame {
   size: { width: number; height: number };
 }
 
+interface DriveFrameResponse {
+  video_name: string;
+  media_type: string;
+  image_base64: string;
+  landmarks?: LandmarkOption[];
+}
+
+interface CreateMatchResponse {
+  match_id: string;
+}
+
 // El token dura una hora y lo usa el kernel de Kaggle cuando arranca (cola
 // incluida), así que al enviar pedimos uno con casi toda su vida por delante.
 const TOKEN_TTL_FOR_SUBMIT_MS = 50 * 60 * 1000;
+const DRIVE_FRAME_TIMEOUT_MS = 30 * 1000;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message : "";
+}
+
+/** Read a response once, so a non-JSON error page still reports its status. */
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** FastAPI sends `detail` as a string or as a list of validation objects. */
+function errorDetail(body: unknown, status: number): string {
+  const detail =
+    body && typeof body === "object" && "detail" in body
+      ? (body as { detail?: unknown }).detail
+      : undefined;
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) =>
+        item && typeof item === "object" && "msg" in item
+          ? String((item as { msg?: unknown }).msg ?? "")
+          : "",
+      )
+      .filter(Boolean);
+    if (messages.length > 0) return messages.join("; ");
+  }
+  return `HTTP ${status}`;
 }
 
 export default function NuevoPartidoPage() {
@@ -52,9 +96,13 @@ export default function NuevoPartidoPage() {
   const [frameError, setFrameError] = useState("");
   const [frameVersion, setFrameVersion] = useState(0);
   const [landmarks, setLandmarks] = useState<LandmarkPoint[]>([]);
-  const busy = status === "authorizing" || status === "creating";
+  const frameRequest = useRef(0);
+  const busy =
+    status === "authorizing" || status === "creating" || status === "success";
 
   const handleFolderSelect = (id: string, url: string) => {
+    // Invalidate a frame already in flight for the previous folder.
+    frameRequest.current += 1;
     setFolder({ id, url });
     setFrame(null);
     setLandmarks([]);
@@ -65,17 +113,16 @@ export default function NuevoPartidoPage() {
   };
 
   const handleFrame = async () => {
-    if (!folder) {
+    if (!folder || !clientId) {
       setFrameStatus("error");
       setFrameError("Primero seleccioná una carpeta de Drive");
       return;
     }
-    if (!clientId) {
-      setFrameStatus("error");
-      setFrameError("Falta NEXT_PUBLIC_GOOGLE_CLIENT_ID en el front.");
-      return;
-    }
 
+    const requestId = frameRequest.current + 1;
+    frameRequest.current = requestId;
+    const folderId = folder.id;
+    const hadFrame = frame !== null;
     setFrameStatus("loading");
     setFrameError("");
     try {
@@ -86,31 +133,59 @@ export default function NuevoPartidoPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ drive_folder_id: folder.id }),
+        body: JSON.stringify({ drive_folder_id: folderId }),
+        signal: AbortSignal.timeout(DRIVE_FRAME_TIMEOUT_MS),
       });
-      const data = await res.json();
+      const body = await readBody(res);
+      if (frameRequest.current !== requestId) return;
       if (!res.ok) {
-        throw new Error(data.detail?.message || data.detail || `HTTP ${res.status}`);
+        throw new Error(errorDetail(body, res.status));
+      }
+      const data = body as Partial<DriveFrameResponse> | null;
+      if (
+        !data ||
+        typeof data.media_type !== "string" ||
+        !data.media_type.startsWith("image/") ||
+        typeof data.image_base64 !== "string" ||
+        !data.image_base64
+      ) {
+        throw new Error("El servidor devolvió un frame inválido. Reintentá.");
+      }
+      const options = Array.isArray(data.landmarks)
+        ? data.landmarks.filter(
+            (option): option is LandmarkOption =>
+              !!option &&
+              typeof option.id === "string" &&
+              typeof option.label === "string",
+          )
+        : [];
+      if (options.length < 4) {
+        throw new Error(
+          "El servidor devolvió menos de 4 puntos de calibración.",
+        );
       }
       setFrame({
         src: `data:${data.media_type};base64,${data.image_base64}`,
-        videoName: data.video_name,
-        options: data.landmarks ?? [],
+        videoName: typeof data.video_name === "string" ? data.video_name : "",
+        options,
         size: { width: 0, height: 0 },
       });
       setLandmarks([]);
       setFrameVersion((version) => version + 1);
       setFrameStatus("idle");
     } catch (err) {
+      if (frameRequest.current !== requestId) return;
       setFrameStatus("error");
       setFrameError(
-        errorMessage(err) ||
-          "No pudimos traer un frame del primer video. Reintentá o usá calibración automática.",
+        `${errorMessage(err) || "No pudimos traer un frame del primer video."}${
+          hadFrame ? " Seguimos usando el frame anterior." : ""
+        }`,
       );
     }
   };
 
   const handleCreate = async () => {
+    if (busy) return;
     if (!folder) {
       setStatus("error");
       setMessage("Primero seleccioná una carpeta de Drive");
@@ -127,6 +202,11 @@ export default function NuevoPartidoPage() {
       return;
     }
     if (calibration === "landmarks") {
+      if (frameStatus === "loading") {
+        setStatus("error");
+        setMessage("Esperá a que termine de traer el frame.");
+        return;
+      }
       if (!frame) {
         setStatus("error");
         setMessage("Primero traé un frame del primer video y marcá los puntos.");
@@ -139,7 +219,9 @@ export default function NuevoPartidoPage() {
       }
       if (!frame.size.width || !frame.size.height) {
         setStatus("error");
-        setMessage("Esperá a que termine de cargar la imagen del frame.");
+        setMessage(
+          "Esperá a que termine de cargar la imagen del frame o traé otro.",
+        );
         return;
       }
     }
@@ -192,10 +274,15 @@ export default function NuevoPartidoPage() {
         }),
       });
 
-      const data = await res.json();
+      const body = await readBody(res);
 
       if (!res.ok) {
-        throw new Error(data.detail?.message || data.detail || `HTTP ${res.status}`);
+        throw new Error(errorDetail(body, res.status));
+      }
+
+      const data = body as Partial<CreateMatchResponse> | null;
+      if (!data || typeof data.match_id !== "string" || !data.match_id) {
+        throw new Error("El servidor no devolvió el id del partido.");
       }
 
       setMatchId(data.match_id);
@@ -223,7 +310,12 @@ export default function NuevoPartidoPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-6">
+    <div
+      className={cn(
+        "mx-auto p-6 space-y-6",
+        calibration === "landmarks" ? "max-w-5xl" : "max-w-2xl",
+      )}
+    >
       <div>
         <h1 className="text-3xl font-bold">Nuevo partido desde Google Drive</h1>
         <p className="text-muted-foreground mt-1">
@@ -265,7 +357,7 @@ export default function NuevoPartidoPage() {
             placeholder="ej: vs River 2025-06-15"
             value={matchName}
             onChange={(e) => setMatchName(e.target.value)}
-            disabled={status === "creating"}
+            disabled={busy}
             className="max-w-md"
           />
           <div className="grid gap-4 md:grid-cols-2">
@@ -277,7 +369,7 @@ export default function NuevoPartidoPage() {
                 placeholder="00:03:30"
                 value={trimStart}
                 onChange={(e) => setTrimStart(e.target.value)}
-                disabled={status === "creating"}
+                disabled={busy}
                 className="max-w-xs"
               />
               <p className="text-xs text-muted-foreground mt-1">
@@ -292,7 +384,7 @@ export default function NuevoPartidoPage() {
                 placeholder="00:14:45"
                 value={trimEndInLast}
                 onChange={(e) => setTrimEndInLast(e.target.value)}
-                disabled={status === "creating"}
+                disabled={busy}
                 className="max-w-xs"
               />
               <p className="text-xs text-muted-foreground mt-1">
@@ -308,7 +400,7 @@ export default function NuevoPartidoPage() {
             <select
               value={calibration}
               onChange={(e) => setCalibration(e.target.value as "auto" | "fixed" | "landmarks")}
-              disabled={status === "creating"}
+              disabled={busy}
               className="max-w-xs border rounded px-2 py-1"
             >
               <option value="auto">
@@ -380,6 +472,12 @@ export default function NuevoPartidoPage() {
                           current ? { ...current, size } : current,
                         )
                       }
+                      onLoadError={() => {
+                        setFrameStatus("error");
+                        setFrameError(
+                          "El navegador no pudo mostrar el frame. Traé otro frame o usá calibración automática.",
+                        );
+                      }}
                       disabled={busy}
                     />
                   </>
@@ -392,7 +490,12 @@ export default function NuevoPartidoPage() {
 
       <Button
         onClick={handleCreate}
-        disabled={busy || !folder || !matchName.trim()}
+        disabled={
+          busy ||
+          !folder ||
+          !matchName.trim() ||
+          (calibration === "landmarks" && frameStatus === "loading")
+        }
         className="w-full"
         size="lg"
       >
