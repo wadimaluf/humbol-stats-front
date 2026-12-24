@@ -65,10 +65,13 @@ async function RosterContent({ params }: { params: Promise<{ id: string }> }) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-10">
       <MatchSteps matchId={id} current={1} />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <p className="text-primary text-[0.68rem] font-semibold tracking-[0.28em] uppercase">
+          Paso 2
+        </p>
+        <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
           Asignar equipos
         </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="text-muted-foreground mt-2 text-sm">
           Arrastrá cada jugador a su equipo. Las fotos son muestras extraídas del
           partido por el motor de identificación.
         </p>

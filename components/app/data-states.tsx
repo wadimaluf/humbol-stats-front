@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AlertTriangle, Inbox } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,8 @@ export function ErrorState({
   className,
 }: ErrorStateProps) {
   return (
-    <Alert variant="destructive" className={className}>
+    <Alert variant="destructive" className={cn("bg-card/70", className)}>
+      <AlertTriangle />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>
         <p>{description}</p>
@@ -31,7 +33,7 @@ export function ErrorState({
           <p>
             <Link
               href={retryHref}
-              className="font-medium text-foreground underline underline-offset-4"
+              className="text-foreground font-medium underline underline-offset-4"
             >
               {retryLabel}
             </Link>
@@ -61,15 +63,18 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center",
+        "border-border/70 bg-card/40 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-14 text-center backdrop-blur-sm",
         className,
       )}
     >
-      <p className="font-medium">{title}</p>
+      <span className="bg-primary/10 text-primary ring-primary/20 flex size-12 items-center justify-center rounded-2xl ring-1">
+        <Inbox className="size-5" />
+      </span>
+      <p className="font-heading text-base font-semibold">{title}</p>
       <p className="text-muted-foreground max-w-md text-sm">{description}</p>
       {actionHref && actionLabel && (
         <Button
-          className="mt-2"
+          className="mt-2 rounded-full"
           variant="outline"
           nativeButton={false}
           render={<Link href={actionHref} />}

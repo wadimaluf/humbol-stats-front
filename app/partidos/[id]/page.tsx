@@ -60,10 +60,13 @@ async function DashboardContent({ params }: { params: Promise<{ id: string }> })
 
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <p className="text-primary text-[0.68rem] font-semibold tracking-[0.28em] uppercase">
+            Análisis del partido
+          </p>
+          <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
             {match.title || `Partido ${match.matchId}`}
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-muted-foreground mt-2 text-sm">
             Kickoff en el video: {match.kickoffClock}
             {date ? ` · ${date}` : ""}
             {calibration.rmsM != null
@@ -72,9 +75,10 @@ async function DashboardContent({ params }: { params: Promise<{ id: string }> })
           </p>
           <Link
             href={`/partidos/${encodeURIComponent(id)}/carga`}
-            className="text-primary mt-1 inline-block text-xs underline underline-offset-4"
+            className="text-primary mt-2 inline-flex items-center gap-1 text-xs font-medium underline-offset-4 hover:underline"
           >
             Estado del procesamiento y reproceso
+            <span aria-hidden>→</span>
           </Link>
         </div>
       </div>

@@ -106,7 +106,7 @@ export function RetryDownloadButton({
 
   return (
     <div className="flex flex-col gap-2">
-      <Button onClick={handleClick} disabled={working} className="self-start">
+      <Button onClick={handleClick} disabled={working} className="self-start rounded-full">
         {working ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -119,8 +119,8 @@ export function RetryDownloadButton({
           </>
         )}
       </Button>
-      {hint && !error && <p className="text-sm text-muted-foreground">{hint}</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {hint && !error && <p className="text-muted-foreground text-sm">{hint}</p>}
+      {error && <p className="text-destructive text-sm">{error}</p>}
     </div>
   );
 }

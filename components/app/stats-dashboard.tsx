@@ -11,6 +11,13 @@ import {
   YAxis,
 } from "recharts";
 import {
+  Activity,
+  Gauge,
+  Target,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -45,6 +52,15 @@ interface Props {
   sprintsReason: string | null;
 }
 
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: "var(--popover)",
+  border: "1px solid var(--border)",
+  borderRadius: "0.75rem",
+  color: "var(--popover-foreground)",
+  fontSize: "0.75rem",
+  boxShadow: "0 18px 40px -20px rgb(0 0 0 / 0.45)",
+} satisfies React.CSSProperties;
+
 /** Step 4 of the flow: stats dashboard (tables, charts, heatmaps, sprints). */
 export function StatsDashboard({
   stats,
@@ -62,16 +78,38 @@ export function StatsDashboard({
   }
 
   return (
-    <Tabs defaultValue="resumen" className="flex flex-col gap-4">
-      <TabsList className="max-w-full overflow-x-auto">
-        <TabsTrigger value="resumen">Resumen</TabsTrigger>
-        <TabsTrigger value="graficos">Gráficos</TabsTrigger>
-        <TabsTrigger value="heatmaps">Mapas de calor</TabsTrigger>
-        <TabsTrigger value="sprints">Sprints</TabsTrigger>
+    <Tabs defaultValue="resumen" className="flex flex-col gap-5">
+      <DashboardKpis stats={stats} />
+
+      <TabsList className="border-border/70 bg-card/60 h-auto max-w-full overflow-x-auto rounded-full border p-1 backdrop-blur-sm">
+        <TabsTrigger
+          value="resumen"
+          className="rounded-full px-3 data-active:bg-primary data-active:text-primary-foreground"
+        >
+          Resumen
+        </TabsTrigger>
+        <TabsTrigger
+          value="graficos"
+          className="rounded-full px-3 data-active:bg-primary data-active:text-primary-foreground"
+        >
+          Gráficos
+        </TabsTrigger>
+        <TabsTrigger
+          value="heatmaps"
+          className="rounded-full px-3 data-active:bg-primary data-active:text-primary-foreground"
+        >
+          Mapas de calor
+        </TabsTrigger>
+        <TabsTrigger
+          value="sprints"
+          className="rounded-full px-3 data-active:bg-primary data-active:text-primary-foreground"
+        >
+          Sprints
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value="resumen">
-        <Card>
+        <Card className="bg-card/75 backdrop-blur-sm">
           <CardHeader>
             <CardTitle>Rendimiento por jugador</CardTitle>
             <CardDescription>
@@ -103,25 +141,30 @@ export function StatsDashboard({
                   {stats.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">
-                        {p.displayName ?? p.id}
+                        <span className="inline-flex items-center gap-2">
+                          <span className="bg-primary/15 size-1.5 rounded-full" />
+                          {p.displayName ?? p.id}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <TeamBadge teamId={p.teamId} />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right tabular-nums">
                         {p.minutesPlayed}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right tabular-nums">
                         {p.distanceKm}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right tabular-nums">
                         {p.avgSpeedKmh}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right font-semibold tabular-nums">
                         {p.maxSpeedKmh}
                       </TableCell>
-                      <TableCell className="text-right">{p.sprints}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right tabular-nums">
+                        {p.sprints}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
                         {p.coveragePct}%
                       </TableCell>
                     </TableRow>
@@ -134,51 +177,117 @@ export function StatsDashboard({
       </TabsContent>
 
       <TabsContent value="graficos">
-        <Card>
-          <CardHeader>
-            <CardTitle>Distancia recorrida (km)</CardTitle>
-            <CardDescription>
-              Comparación entre jugadores del partido
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={stats}
-                margin={{ left: -20, right: 8 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="id" fontSize={12} />
-                <YAxis fontSize={12} />
-                <Tooltip />
-                <Bar
-                  dataKey="distanceKm"
-                  name="Distancia"
-                  fill="#22c55e"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className="bg-card/75 min-w-0 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle>Distancia recorrida</CardTitle>
+              <CardDescription>
+                Kilómetros por jugador en el partido
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="h-80 w-full min-w-0 pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats} margin={{ left: -20, right: 8, top: 8 }}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="var(--border)"
+                  />
+                  <XAxis
+                    dataKey="id"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <YAxis
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                  />
+                  <Bar
+                    dataKey="distanceKm"
+                    name="Distancia (km)"
+                    fill="var(--chart-1)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={38}
+                    isAnimationActive={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-card/75 min-w-0 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle>Velocidad máxima</CardTitle>
+              <CardDescription>Pico de cada jugador (km/h)</CardDescription>
+            </CardHeader>
+            <CardContent className="h-80 w-full min-w-0 pt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats} margin={{ left: -20, right: 8, top: 8 }}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="var(--border)"
+                  />
+                  <XAxis
+                    dataKey="id"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <YAxis
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fill: "var(--muted-foreground)" }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                  />
+                  <Bar
+                    dataKey="maxSpeedKmh"
+                    name="Vel. máxima (km/h)"
+                    fill="var(--chart-2)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={38}
+                    isAnimationActive={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
       </TabsContent>
 
       <TabsContent value="heatmaps">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {stats.map((p) => (
-            <Card key={p.id}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
+            <Card
+              key={p.id}
+              className="bg-card/75 group overflow-hidden backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:ring-primary/40"
+            >
+              <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
+                <CardTitle className="truncate text-sm">
                   {p.displayName ?? p.id}
                 </CardTitle>
+                <TeamBadge teamId={p.teamId} />
               </CardHeader>
               <CardContent>
                 <AssetImage
                   src={p.heatmapUrl}
                   alt={`Heatmap de ${p.displayName ?? p.id}`}
-                  className="w-full h-auto rounded-md border"
+                  className="border-border/70 w-full h-auto rounded-lg border transition-transform duration-500 group-hover:scale-[1.015]"
                   fallback={
-                    <div className="flex aspect-[4/3] w-full items-center justify-center rounded-md border bg-muted text-xs text-muted-foreground">
+                    <div className="border-border/70 bg-muted text-muted-foreground flex aspect-[4/3] w-full items-center justify-center rounded-lg border text-xs">
                       Heatmap no disponible
                     </div>
                   }
@@ -208,12 +317,109 @@ export function StatsDashboard({
   );
 }
 
+function DashboardKpis({ stats }: { stats: PlayerStats[] }) {
+  const kpis = useMemo(() => {
+    const totalDistance = stats.reduce((sum, p) => sum + p.distanceKm, 0);
+    const totalSprints = stats.reduce((sum, p) => sum + p.sprints, 0);
+    const topSpeed = stats.reduce((best, p) => Math.max(best, p.maxSpeedKmh), 0);
+    const avgCoverage =
+      stats.reduce((sum, p) => sum + p.coveragePct, 0) / stats.length;
+    const fastest = stats.find((p) => p.maxSpeedKmh === topSpeed);
+    return { totalDistance, totalSprints, topSpeed, avgCoverage, fastest };
+  }, [stats]);
+
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <KpiTile
+        icon={Activity}
+        label="Distancia total"
+        value={kpis.totalDistance.toFixed(1)}
+        unit="km"
+        hint={`${stats.length} jugadores`}
+      />
+      <KpiTile
+        icon={Gauge}
+        label="Velocidad máxima"
+        value={kpis.topSpeed.toFixed(1)}
+        unit="km/h"
+        hint={
+          kpis.fastest
+            ? (kpis.fastest.displayName ?? kpis.fastest.id)
+            : undefined
+        }
+      />
+      <KpiTile
+        icon={Zap}
+        label="Sprints"
+        value={kpis.totalSprints}
+        unit="eventos"
+        hint="detectados en el partido"
+      />
+      <KpiTile
+        icon={Target}
+        label="Cobertura media"
+        value={kpis.avgCoverage.toFixed(0)}
+        unit="%"
+        hint="del espacio de juego"
+      />
+    </div>
+  );
+}
+
+function KpiTile({
+  icon: Icon,
+  label,
+  value,
+  unit,
+  hint,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string | number;
+  unit: string;
+  hint?: string;
+}) {
+  return (
+    <div className="border-border/70 bg-card/70 relative overflow-hidden rounded-2xl border p-3.5 backdrop-blur-sm sm:p-4">
+      <div
+        aria-hidden
+        className="bg-primary/10 pointer-events-none absolute -top-8 -right-8 size-24 rounded-full blur-2xl"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-muted-foreground text-[0.62rem] font-semibold tracking-[0.16em] uppercase sm:text-[0.68rem]">
+          {label}
+        </p>
+        <Icon className="text-primary/70 size-4 shrink-0" />
+      </div>
+      <p className="mt-2 flex items-baseline gap-1">
+        <span className="font-display text-4xl leading-none tabular-nums">
+          {value}
+        </span>
+        <span className="text-muted-foreground text-xs font-medium">
+          {unit}
+        </span>
+      </p>
+      {hint && (
+        <p className="text-muted-foreground mt-1 truncate text-xs">{hint}</p>
+      )}
+    </div>
+  );
+}
+
 function TeamBadge({ teamId }: { teamId: string | null }) {
   if (!teamId) {
-    return <span className="text-muted-foreground">Sin asignar</span>;
+    return <span className="text-muted-foreground text-xs">Sin asignar</span>;
   }
+  const isA = teamId === "A";
   return (
-    <Badge variant={teamId === "A" ? "destructive" : "secondary"}>
+    <Badge
+      variant="outline"
+      className={
+        isA
+          ? "border-rose-400/40 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+          : "border-sky-400/40 bg-sky-500/10 text-sky-600 dark:text-sky-300"
+      }
+    >
       {teamId}
     </Badge>
   );
@@ -221,7 +427,7 @@ function TeamBadge({ teamId }: { teamId: string | null }) {
 
 function PlayerSummaryCard({ player }: { player: PlayerStats }) {
   return (
-    <li className="rounded-lg border p-3">
+    <li className="border-border/70 bg-card/60 rounded-xl border p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{player.displayName ?? player.id}</span>
         <TeamBadge teamId={player.teamId} />
@@ -242,7 +448,9 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+      <dd className="font-mono text-[0.8rem] font-medium tabular-nums">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -303,7 +511,7 @@ function SprintsTable({
   }
 
   return (
-    <Card>
+    <Card className="bg-card/75 backdrop-blur-sm">
       <CardHeader>
         <CardTitle>Sprints detectados</CardTitle>
         <CardDescription>Marcas de tiempo desde el kickoff</CardDescription>
@@ -331,7 +539,7 @@ function SprintsTable({
               <select
                 value={playerFilter}
                 onChange={(e) => changePlayer(e.target.value)}
-                className="h-8 rounded-md border bg-card px-2 text-sm text-foreground"
+                className="border-input bg-card h-8 rounded-full border px-3 text-sm text-foreground"
               >
                 <option value="all">Todos</option>
                 {playersWithSprints.map((p) => (
@@ -346,7 +554,7 @@ function SprintsTable({
               <select
                 value={sort}
                 onChange={(e) => changeSort(e.target.value as SprintSort)}
-                className="h-8 rounded-md border bg-card px-2 text-sm text-foreground"
+                className="border-input bg-card h-8 rounded-full border px-3 text-sm text-foreground"
               >
                 <option value="time">Momento</option>
                 <option value="speed">Velocidad</option>
@@ -387,7 +595,7 @@ function SprintsTable({
             <TableBody>
               {visible.map((s) => (
                 <TableRow key={`${s.id}-${s.startSec}`}>
-                  <TableCell className="tabular-nums">
+                  <TableCell className="font-mono text-[0.8rem] tabular-nums">
                     {s.startClock}
                   </TableCell>
                   <TableCell>
@@ -417,7 +625,7 @@ function SprintsTable({
                           href={s.youtubeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary underline underline-offset-4"
+                          className="text-primary font-medium underline underline-offset-4"
                         >
                           Ver momento
                         </a>
@@ -436,6 +644,7 @@ function SprintsTable({
           <div className="flex justify-center">
             <Button
               variant="outline"
+              className="rounded-full"
               onClick={() => setVisibleCount((n) => n + SPRINT_PAGE_SIZE)}
             >
               Ver más ({filtered.length - visible.length} restantes)
@@ -457,13 +666,15 @@ function SprintSummary({
   hint?: string;
 }) {
   return (
-    <div className="rounded-lg border bg-card px-3 py-2">
-      <p className="text-muted-foreground text-xs uppercase tracking-wide">
+    <div className="border-border/70 bg-card/60 rounded-xl border px-3 py-2">
+      <p className="text-muted-foreground text-[0.62rem] font-semibold tracking-[0.16em] uppercase">
         {label}
       </p>
-      <p className="font-semibold tabular-nums">{value}</p>
+      <p className="font-display mt-0.5 text-2xl leading-none tabular-nums">
+        {value}
+      </p>
       {hint && (
-        <p className="text-muted-foreground truncate text-xs">{hint}</p>
+        <p className="text-muted-foreground mt-1 truncate text-xs">{hint}</p>
       )}
     </div>
   );
@@ -476,10 +687,20 @@ function SprintRecordBadges({ sprint }: { sprint: SprintEvent }) {
   return (
     <>
       {sprint.isFastest && (
-        <Badge variant="outline">Récord de velocidad</Badge>
+        <Badge
+          variant="outline"
+          className="border-warning/40 bg-warning/10 text-warning"
+        >
+          Récord de velocidad
+        </Badge>
       )}
       {sprint.isLongest && (
-        <Badge variant="outline">Récord de distancia</Badge>
+        <Badge
+          variant="outline"
+          className="border-warning/40 bg-warning/10 text-warning"
+        >
+          Récord de distancia
+        </Badge>
       )}
     </>
   );
@@ -487,10 +708,10 @@ function SprintRecordBadges({ sprint }: { sprint: SprintEvent }) {
 
 function SprintCard({ sprint, name }: { sprint: SprintEvent; name: string }) {
   return (
-    <li className="rounded-lg border p-3">
+    <li className="border-border/70 bg-card/60 rounded-xl border p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium">{name}</span>
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-muted-foreground font-mono text-[0.8rem] tabular-nums">
           {sprint.startClock}
         </span>
       </div>
@@ -510,7 +731,7 @@ function SprintCard({ sprint, name }: { sprint: SprintEvent; name: string }) {
           href={sprint.youtubeUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary mt-2 inline-block text-sm underline underline-offset-4"
+          className="text-primary mt-2 inline-block text-sm font-medium underline underline-offset-4"
         >
           Ver momento
         </a>

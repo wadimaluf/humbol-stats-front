@@ -149,7 +149,7 @@ async function MatchUploadStatusContent({
                 ? "Procesado"
                 : "Pendiente de procesamiento"}
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-4xl uppercase sm:text-5xl">
             {failed
               ? "El procesamiento no terminó"
               : completed

@@ -39,17 +39,17 @@ const TEAM_STYLES: Record<
   }
 > = {
   A: {
-    badge: "bg-rose-100 text-rose-700 border-rose-200",
-    border: "border-rose-300 bg-rose-50/40",
+    badge: "border-rose-400/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+    border: "border-rose-400/30 bg-rose-500/[0.04]",
     ring: "focus-visible:ring-rose-500/30",
-    dropActive: "ring-2 ring-rose-400 bg-rose-100/70",
+    dropActive: "ring-2 ring-rose-400/70 bg-rose-500/10",
     placeholder: "Equipo A",
   },
   B: {
-    badge: "bg-sky-100 text-sky-700 border-sky-200",
-    border: "border-sky-300 bg-sky-50/40",
+    badge: "border-sky-400/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+    border: "border-sky-400/30 bg-sky-500/[0.04]",
     ring: "focus-visible:ring-sky-500/30",
-    dropActive: "ring-2 ring-sky-400 bg-sky-100/70",
+    dropActive: "ring-2 ring-sky-400/70 bg-sky-500/10",
     placeholder: "Equipo B",
   },
 };
@@ -259,7 +259,7 @@ export function RosterAssigner({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+      <div className="border-border/70 bg-card/70 flex flex-col gap-3 rounded-xl border p-3 backdrop-blur-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge className={TEAM_STYLES.A.badge}>
@@ -303,7 +303,7 @@ export function RosterAssigner({
         >
           {notice ? (
             <>
-              <CheckIcon className="size-3.5 text-emerald-600" aria-hidden />
+              <CheckIcon className="text-success size-3.5" aria-hidden />
               {notice}
             </>
           ) : saveStatus === "saving" ? (
@@ -535,7 +535,7 @@ function PlayerChip({
         onChange={(e) =>
           onAssign(entry.id, (e.target.value || null) as Assignment)
         }
-        className="h-6 w-full rounded border bg-card px-1 text-center text-[0.7rem] text-foreground"
+        className="border-input bg-card h-6 w-full rounded-full border px-1 text-center text-[0.7rem] text-foreground"
       >
         <option value="">Sin equipo</option>
         <option value="A">Equipo A</option>

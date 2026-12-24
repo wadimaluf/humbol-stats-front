@@ -34,13 +34,19 @@ export default function MatchesPage(props: PageProps<"/partidos">) {
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Partidos</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-primary text-[0.68rem] font-semibold tracking-[0.28em] uppercase">
+            Archivo
+          </p>
+          <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
+            Partidos
+          </h1>
+          <p className="text-muted-foreground mt-2 max-w-xl text-sm">
             Partidos cargados y procesados. Elegí uno para ver estadísticas,
             roster y cancha.
           </p>
         </div>
         <Button
+          className="rounded-full shadow-[0_0_24px_-10px_var(--primary)]"
           nativeButton={false}
           render={<Link href="/partidos/nuevo" />}
         >
@@ -115,7 +121,8 @@ async function MatchesContent({
 
   return (
     <>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-muted-foreground inline-flex w-fit items-center gap-2 rounded-full border border-border/70 bg-card/50 px-3 py-1 text-xs font-medium backdrop-blur">
+        <span className="bg-primary size-1.5 rounded-full" />
         {`${total} partido${total === 1 ? "" : "s"}${
           totalPages > 1 ? ` · página ${page} de ${totalPages}` : ""
         }`}
@@ -144,20 +151,34 @@ function MatchCard({ match }: { match: MatchSummaryV2 }) {
       href={href}
       className="group block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <Card className="h-full transition-shadow group-hover:shadow-sm group-hover:ring-foreground/20">
+      <Card className="bg-card/75 relative h-full overflow-hidden backdrop-blur-sm transition-all duration-300 group-hover:-translate-y-1 group-hover:ring-primary/40 group-hover:shadow-xl group-hover:shadow-primary/5">
+        <span
+          aria-hidden
+          className="from-primary/0 via-primary to-primary/0 absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        />
         <CardHeader>
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
-              <CardTitle>{match.title}</CardTitle>
+              <CardTitle className="text-base leading-snug">
+                {match.title}
+              </CardTitle>
               <CardDescription>{formatMatchDate(match.date)}</CardDescription>
             </div>
             <Badge variant={statusVariant(match.status)}>
+              <span
+                aria-hidden
+                className={
+                  match.status === "completed"
+                    ? "bg-primary size-1.5 rounded-full"
+                    : "bg-current size-1.5 rounded-full opacity-70"
+                }
+              />
               {statusLabel(match.status)}
             </Badge>
           </div>
         </CardHeader>
 
-        <CardContent className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1">
+        <CardContent className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           {match.processed ? (
             <>
               <span>{match.player_count} jugadores</span>
@@ -179,9 +200,14 @@ function MatchCard({ match }: { match: MatchSummaryV2 }) {
           ) : (
             <Badge variant="outline">Sin procesar</Badge>
           )}
-          <span className="text-primary inline-flex items-center gap-1 font-medium">
-            {match.processed ? "Ver estadísticas" : "Ver estado de la carga"}
-            <span aria-hidden>→</span>
+          <span className="text-primary inline-flex items-center gap-1.5 text-sm font-medium">
+            {match.processed ? "Ver estadísticas" : "Ver estado"}
+            <span
+              aria-hidden
+              className="bg-primary/10 flex size-6 items-center justify-center rounded-full transition-transform duration-300 group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground"
+            >
+              →
+            </span>
           </span>
         </CardFooter>
       </Card>

@@ -296,10 +296,14 @@ export default function NuevoPartidoPage() {
 
   if (!clientId || !apiKey || !appId) {
     return (
-      <div className="p-8 text-center">
-        <AlertCircle className="w-12 h-12 text-yellow-500 mx-auto mb-4" />
-        <h2 className="text-xl font-semibold">Faltan credenciales de Google</h2>
-        <p className="text-muted-foreground mt-2">
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-3 px-4 py-16 text-center">
+        <span className="bg-warning/15 text-warning flex size-14 items-center justify-center rounded-2xl ring-1 ring-warning/30">
+          <AlertCircle className="size-6" />
+        </span>
+        <h2 className="font-display text-3xl uppercase">
+          Faltan credenciales de Google
+        </h2>
+        <p className="text-muted-foreground">
           Configurá <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code>,{" "}
           <code>NEXT_PUBLIC_GOOGLE_API_KEY</code> y{" "}
           <code>NEXT_PUBLIC_GOOGLE_APP_ID</code> en <code>.env.local</code> y
@@ -312,18 +316,24 @@ export default function NuevoPartidoPage() {
   return (
     <div
       className={cn(
-        "mx-auto p-6 space-y-6",
+        "mx-auto w-full min-w-0 p-6 space-y-6",
         calibration === "landmarks" ? "max-w-5xl" : "max-w-2xl",
       )}
     >
       <div>
-        <h1 className="text-3xl font-bold">Nuevo partido desde Google Drive</h1>
-        <p className="text-muted-foreground mt-1">
-          Seleccioná la carpeta con los videos, poné un nombre y dispará el procesamiento en la nube.
+        <p className="text-primary text-[0.68rem] font-semibold tracking-[0.28em] uppercase">
+          Nuevo procesamiento
+        </p>
+        <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
+          Cargar partido desde Drive
+        </h1>
+        <p className="text-muted-foreground mt-2">
+          Seleccioná la carpeta con los videos, poné un nombre y dispará el
+          procesamiento en la nube.
         </p>
       </div>
 
-      <Card>
+      <Card className="bg-card/75 backdrop-blur-sm">
         <CardHeader>
           <CardTitle>1. Carpeta de videos en Drive</CardTitle>
         </CardHeader>
@@ -336,19 +346,19 @@ export default function NuevoPartidoPage() {
             disabled={busy}
           />
           {folder && (
-            <div className="p-3 bg-green-50 border border-green-200 rounded-lg space-y-2">
-              <div className="flex items-center gap-2 text-green-700">
-                <CheckCircle className="w-5 h-5" />
+            <div className="border-success/30 bg-success/10 space-y-2 rounded-xl border p-3">
+              <div className="text-success flex items-center gap-2">
+                <CheckCircle className="size-5" />
                 <span className="font-medium">Carpeta seleccionada</span>
               </div>
-              <p className="text-sm text-green-600 break-all">{folder.url}</p>
-              <p className="text-xs text-green-500">ID: {folder.id}</p>
+              <p className="text-success/80 text-sm break-all">{folder.url}</p>
+              <p className="text-success/70 text-xs">ID: {folder.id}</p>
             </div>
           )}
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="bg-card/75 backdrop-blur-sm">
         <CardHeader>
           <CardTitle>2. Nombre del partido</CardTitle>
         </CardHeader>
@@ -401,16 +411,16 @@ export default function NuevoPartidoPage() {
               value={calibration}
               onChange={(e) => setCalibration(e.target.value as "auto" | "fixed" | "landmarks")}
               disabled={busy}
-              className="max-w-xs border rounded px-2 py-1"
+              className="border-input bg-card h-9 w-full max-w-xs rounded-full border px-3 text-sm"
             >
               <option value="auto">
-                Automática (transferir la referencia y validar contra líneas pintadas)
+                Automática (SIFT + líneas pintadas)
               </option>
               <option value="fixed">
-                Fija (reutilizar la homografía/ROI de 2025-06-10)
+                Fija (homografía de 2025-06-10)
               </option>
               <option value="landmarks">
-                Manual (marcar puntos sobre un frame del video)
+                Manual (marcar puntos en un frame)
               </option>
             </select>
             <p className="text-xs text-muted-foreground mt-1">
@@ -421,7 +431,7 @@ export default function NuevoPartidoPage() {
             </p>
 
             {calibration === "landmarks" && (
-              <div className="mt-4 space-y-3 rounded-lg border p-3">
+              <div className="border-border/70 bg-background/30 mt-4 space-y-3 rounded-xl border p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-medium">
@@ -496,26 +506,38 @@ export default function NuevoPartidoPage() {
           !matchName.trim() ||
           (calibration === "landmarks" && frameStatus === "loading")
         }
-        className="w-full"
+        className="w-full rounded-full shadow-[0_0_28px_-10px_var(--primary)]"
         size="lg"
       >
         {busy ? (
           <>
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="mr-2 size-4 animate-spin" />
             {status === "authorizing" ? "Autorizando Drive…" : "Creando y procesando…"}
           </>
         ) : (
-          "🚀 Crear partido y procesar en Kaggle"
+          "Crear partido y procesar en Kaggle"
         )}
       </Button>
 
       {(status === "success" || status === "error") && (
-        <Alert variant={status === "success" ? "default" : "destructive"} className="mt-4">
-          <AlertDescription className="flex items-start gap-2">
+        <Alert
+          variant={status === "success" ? "default" : "destructive"}
+          className={
+            status === "success"
+              ? "border-success/30 bg-success/10 text-success mt-4"
+              : "mt-4"
+          }
+        >
+          <AlertDescription
+            className={cn(
+              "flex items-start gap-2",
+              status === "success" && "text-success/90",
+            )}
+          >
             {status === "success" ? (
-              <CheckCircle className="w-5 h-5 text-green-500 mt-0.5" />
+              <CheckCircle className="text-success mt-0.5 size-5" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
+              <AlertCircle className="text-destructive mt-0.5 size-5" />
             )}
             <div>{message}</div>
           </AlertDescription>
@@ -523,15 +545,18 @@ export default function NuevoPartidoPage() {
       )}
 
       {matchId && status === "success" && (
-        <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
-          <p className="font-medium">Partido creado: <code>{matchId}</code></p>
-          <p className="text-sm text-blue-700">
-            El procesamiento corre en Kaggle. Los assets (heatmaps, roster, cancha) aparecerán
-            automáticamente en la página del partido cuando terminen.
+        <div className="border-chart-2/30 bg-chart-2/10 space-y-2 rounded-xl border p-4">
+          <p className="font-medium">
+            Partido creado: <code>{matchId}</code>
+          </p>
+          <p className="text-muted-foreground text-sm">
+            El procesamiento corre en Kaggle. Los assets (heatmaps, roster,
+            cancha) aparecerán automáticamente en la página del partido cuando
+            terminen.
           </p>
           <a
             href={`/partidos/${matchId}`}
-            className="text-blue-600 hover:underline text-sm"
+            className="text-primary text-sm font-medium underline underline-offset-4"
           >
             Ver partido →
           </a>

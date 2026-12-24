@@ -138,7 +138,7 @@ export function LandmarkEditor({
                 <span
                   key={point.id}
                   title={label}
-                  className="pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-[10px] font-bold text-white shadow-md"
+                  className="bg-primary text-primary-foreground pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold shadow-md"
                   style={{
                     left: `${(point.img_px[0] / size.width) * 100}%`,
                     top: `${(point.img_px[1] / size.height) * 100}%`,
@@ -155,7 +155,7 @@ export function LandmarkEditor({
           corresponde al de la lista.
         </p>
         {options.length < 4 && (
-          <p className="text-xs text-red-600 dark:text-red-400">
+          <p className="text-destructive text-xs">
             El servidor no devolvió suficientes puntos para calibrar.
           </p>
         )}
@@ -176,7 +176,7 @@ export function LandmarkEditor({
                 key={option.id}
                 className={cn(
                   "flex items-center gap-2 px-2 py-1.5",
-                  isActive && "bg-emerald-50 dark:bg-emerald-950/40",
+                  isActive && "bg-primary/10",
                 )}
               >
                 <button
@@ -189,7 +189,7 @@ export function LandmarkEditor({
                     className={cn(
                       "flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold",
                       isPlaced
-                        ? "border-emerald-600 bg-emerald-500 text-white"
+                        ? "border-primary bg-primary text-primary-foreground"
                         : "border-muted-foreground/40 text-muted-foreground",
                     )}
                   >

@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { FolderOpen, Loader2 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import {
   getDriveToken,
   loadDrivePicker,
@@ -35,12 +37,16 @@ export function DriveFolderPicker({
   appId,
   disabled = false,
 }: DriveFolderPickerProps) {
+  const missingCredentials = !clientId || !developerKey || !appId;
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    missingCredentials
+      ? "Faltan credenciales de Google (clientId, API key o project number)"
+      : null,
+  );
 
   useEffect(() => {
     if (!clientId || !developerKey || !appId) {
-      setError("Faltan credenciales de Google (clientId, API key o project number)");
       return;
     }
 
@@ -106,18 +112,25 @@ export function DriveFolderPicker({
     }
   }, [getToken, showPicker]);
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
+  if (error) return <p className="text-destructive text-sm">{error}</p>;
   if (!ready) {
     return (
-      <button type="button" disabled className="btn btn-secondary w-full">
+      <Button type="button" variant="outline" disabled className="w-full">
+        <Loader2 className="animate-spin" data-icon="inline-start" />
         Cargando Google Drive…
-      </button>
+      </Button>
     );
   }
 
   return (
-    <button type="button" onClick={handleClick} disabled={disabled} className="btn btn-primary w-full">
-      📁 Seleccionar carpeta de Google Drive
-    </button>
+    <Button
+      type="button"
+      onClick={handleClick}
+      disabled={disabled}
+      className="w-full rounded-full shadow-[0_0_24px_-10px_var(--primary)]"
+    >
+      <FolderOpen data-icon="inline-start" />
+      Seleccionar carpeta de Google Drive
+    </Button>
   );
 }

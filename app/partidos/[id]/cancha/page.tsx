@@ -60,11 +60,16 @@ async function CourtContent({ params }: { params: Promise<{ id: string }> }) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-10">
       <MatchSteps matchId={id} current={0} />
 
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Verificar la cancha
-      </h1>
+      <div>
+        <p className="text-primary text-[0.68rem] font-semibold tracking-[0.28em] uppercase">
+          Paso 1
+        </p>
+        <h1 className="font-display mt-1 text-4xl uppercase sm:text-5xl">
+          Verificar la cancha
+        </h1>
+      </div>
 
-      <Card>
+      <Card className="bg-card/75 backdrop-blur-sm">
         <CardHeader>
           <CardTitle>Región de interés (ROI)</CardTitle>
           <CardDescription>
