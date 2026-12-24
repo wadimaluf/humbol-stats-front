@@ -9,7 +9,6 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
-  ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   Maximize2,
@@ -358,11 +357,12 @@ export function HeatmapGallery({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground max-w-xl text-xs leading-relaxed">
-          Los heatmaps están agrupados por equipo. La barra de cada grupo resume
-          su presencia por zona; la flecha indica el arco de ataque estimado
+          Los heatmaps están agrupados por equipo y normalizados con la defensa
+          a la izquierda y el ataque a la derecha. La barra de cada grupo resume
+          su presencia por zona
           {hasTeamOrientation
-            ? " según la posición media de cada equipo."
-            : " por la posición media; asigná equipos en Roster para calcularlo por equipo."}
+            ? "; la orientación se estima según la posición media de cada equipo."
+            : "; asigná equipos en Roster para orientarlos por equipo."}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div
@@ -435,12 +435,7 @@ export function HeatmapGallery({
                     {group.players.length === 1 ? "jugador" : "jugadores"}
                   </span>
                 </div>
-                {sectors && (
-                  <TeamSectorsSummary
-                    sectors={sectors}
-                    direction={direction}
-                  />
-                )}
+                {sectors && <TeamSectorsSummary sectors={sectors} />}
               </div>
 
               <div className={cn("mt-4 grid gap-4", GRID_CLASS[size])}>
@@ -476,10 +471,7 @@ export function HeatmapGallery({
 
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
               <div className="min-w-0 flex-1 basis-52">
-                <AttackDirectionBar
-                  direction={directionFor(activePlayer.id)}
-                  compact={false}
-                />
+                <AttackDirectionBar compact={false} />
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -550,6 +542,7 @@ export function HeatmapGallery({
                   src={activePlayer.heatmapUrl}
                   alt={`Heatmap ampliado de ${activePlayer.displayName ?? activePlayer.id}`}
                   className="rounded-none border-0"
+                  mirrored={directionFor(activePlayer.id) === "left"}
                 />
               </div>
             </div>
@@ -593,7 +586,11 @@ function HeatmapCard({
               : "cursor-default",
           )}
         >
-          <PitchHeatmap src={player.heatmapUrl} alt={`Heatmap de ${name}`} />
+          <PitchHeatmap
+            src={player.heatmapUrl}
+            alt={`Heatmap de ${name}`}
+            mirrored={direction === "left"}
+          />
           {player.heatmapUrl && (
             <span
               aria-hidden
@@ -603,21 +600,14 @@ function HeatmapCard({
             </span>
           )}
         </button>
-        <AttackDirectionBar direction={direction} />
+        <AttackDirectionBar />
       </CardContent>
     </Card>
   );
 }
 
-function TeamSectorsSummary({
-  sectors,
-  direction,
-}: {
-  sectors: TeamSectors;
-  direction: AttackDirection;
-}) {
-  const attacksLeft = direction === "left";
-  const ariaLabel = `Presencia por zona del equipo: defensa ${sectors.defensive}%, medio ${sectors.middle}%, ataque ${sectors.attacking}%. Ataca hacia el arco ${attacksLeft ? "izquierdo" : "derecho"}.`;
+function TeamSectorsSummary({ sectors }: { sectors: TeamSectors }) {
+  const ariaLabel = `Presencia por zona del equipo en la vista normalizada (defensa a la izquierda, ataque a la derecha): defensa ${sectors.defensive}%, medio ${sectors.middle}%, ataque ${sectors.attacking}%.`;
   return (
     <div
       role="img"
@@ -625,16 +615,8 @@ function TeamSectorsSummary({
       title={ariaLabel}
       className="w-full min-w-0 sm:w-64 sm:shrink-0"
     >
-      <div className="text-muted-foreground mb-1 flex items-center justify-between gap-2 text-[0.65rem]">
-        <span>Presencia por zona</span>
-        <span className="inline-flex items-center gap-1">
-          {attacksLeft ? (
-            <ArrowLeft className="size-3" />
-          ) : (
-            <ArrowRight className="size-3" />
-          )}
-          Ataca {attacksLeft ? "izquierda" : "derecha"}
-        </span>
+      <div className="text-muted-foreground mb-1 text-[0.65rem]">
+        Presencia por zona
       </div>
       <div className="bg-muted/80 flex h-2 overflow-hidden rounded-full">
         <span
@@ -672,14 +654,21 @@ function PitchHeatmap({
   src,
   alt,
   className,
+  mirrored = false,
 }: {
   src: string | null;
   alt: string;
   className?: string;
+  /** Flip horizontally so the team always defends left and attacks right. */
+  mirrored?: boolean;
 }) {
   return (
     <div
-      style={PITCH_BOX_STYLE}
+      style={
+        mirrored
+          ? { ...PITCH_BOX_STYLE, transform: "scaleX(-1)" }
+          : PITCH_BOX_STYLE
+      }
       className={cn(
         "relative w-full overflow-hidden rounded-lg border border-border/70 bg-[#0d1520]",
         className,
@@ -692,7 +681,10 @@ function PitchHeatmap({
         style={PITCH_IMAGE_STYLE}
         draggable={false}
         fallback={
-          <div className="bg-muted text-muted-foreground absolute inset-0 flex items-center justify-center text-xs">
+          <div
+            style={mirrored ? { transform: "scaleX(-1)" } : undefined}
+            className="bg-muted text-muted-foreground absolute inset-0 flex items-center justify-center text-xs"
+          >
             Heatmap no disponible
           </div>
         }
@@ -701,20 +693,12 @@ function PitchHeatmap({
   );
 }
 
-function AttackDirectionBar({
-  direction,
-  compact = true,
-}: {
-  direction: AttackDirection;
-  compact?: boolean;
-}) {
-  const attacksLeft = direction === "left";
-  const tooltip = `Ataca hacia el arco ${attacksLeft ? "izquierdo" : "derecho"} y defiende el arco ${attacksLeft ? "derecho" : "izquierdo"}`;
+function AttackDirectionBar({ compact = true }: { compact?: boolean }) {
+  const tooltip =
+    "Vista normalizada: defensa a la izquierda y ataque a la derecha";
   const iconClass = compact ? "size-3" : "size-3.5";
-  const inactiveClass =
-    "border-border/60 bg-card/50 text-muted-foreground";
-  const activeClass =
-    "border-primary/40 bg-primary/15 text-primary";
+  const chipClass =
+    "inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-card/50 px-2 py-0.5 font-medium text-foreground";
 
   return (
     <div
@@ -726,32 +710,14 @@ function AttackDirectionBar({
         compact ? "text-[0.65rem]" : "text-xs",
       )}
     >
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium",
-          attacksLeft ? activeClass : inactiveClass,
-        )}
-      >
-        {attacksLeft ? (
-          <ArrowLeft className={iconClass} />
-        ) : (
-          <Shield className={iconClass} />
-        )}
-        {attacksLeft ? "Ataque" : "Defensa"}
+      <span className={chipClass}>
+        <Shield className={iconClass} />
+        Defensa
       </span>
       <span aria-hidden className="bg-border h-px min-w-2 flex-1" />
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-medium",
-          attacksLeft ? inactiveClass : activeClass,
-        )}
-      >
-        {attacksLeft ? "Defensa" : "Ataque"}
-        {attacksLeft ? (
-          <Shield className={iconClass} />
-        ) : (
-          <ArrowRight className={iconClass} />
-        )}
+      <span className={chipClass}>
+        Ataque
+        <ArrowRight className={iconClass} />
       </span>
     </div>
   );
