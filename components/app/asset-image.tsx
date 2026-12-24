@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 interface Props {
   src: string | null;
   alt: string;
   className?: string;
+  style?: CSSProperties;
+  draggable?: boolean;
   fallback?: ReactNode;
 }
 
@@ -14,7 +16,14 @@ interface Props {
  * Backend asset endpoints may legitimately 404 for some matches (e.g. the
  * pitch image is only available for two of the four processed matches).
  */
-export function AssetImage({ src, alt, className, fallback = null }: Props) {
+export function AssetImage({
+  src,
+  alt,
+  className,
+  style,
+  draggable,
+  fallback = null,
+}: Props) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
@@ -27,6 +36,8 @@ export function AssetImage({ src, alt, className, fallback = null }: Props) {
       src={src}
       alt={alt}
       className={className}
+      style={style}
+      draggable={draggable}
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}

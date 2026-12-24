@@ -88,6 +88,7 @@ async function DashboardContent({ params }: { params: Promise<{ id: string }> })
         sprints={sprints}
         sprintsAvailable={sprintsAvailable}
         sprintsReason={sprintEvents?.reason ?? null}
+        pitchLengthM={calibration.pitch?.lengthM}
       />
     </div>
   );

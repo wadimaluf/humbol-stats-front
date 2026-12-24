@@ -40,8 +40,9 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { AssetImage } from "@/components/app/asset-image";
 import { EmptyState } from "@/components/app/data-states";
+import { HeatmapGallery } from "@/components/app/heatmap-gallery";
+import { TeamBadge } from "@/components/app/team-badge";
 import { describeSprintAvailability } from "@/lib/format";
 import type { PlayerStats, SprintEvent } from "@/lib/types";
 
@@ -50,6 +51,8 @@ interface Props {
   sprints: SprintEvent[];
   sprintsAvailable: boolean;
   sprintsReason: string | null;
+  /** Pitch length in metres; used to orient the heatmap attack indicator. */
+  pitchLengthM?: number;
 }
 
 const CHART_TOOLTIP_STYLE = {
@@ -67,6 +70,7 @@ export function StatsDashboard({
   sprints,
   sprintsAvailable,
   sprintsReason,
+  pitchLengthM = 29,
 }: Props) {
   if (stats.length === 0) {
     return (
@@ -269,33 +273,7 @@ export function StatsDashboard({
       </TabsContent>
 
       <TabsContent value="heatmaps">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {stats.map((p) => (
-            <Card
-              key={p.id}
-              className="bg-card/75 group overflow-hidden backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:ring-primary/40"
-            >
-              <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
-                <CardTitle className="truncate text-sm">
-                  {p.displayName ?? p.id}
-                </CardTitle>
-                <TeamBadge teamId={p.teamId} />
-              </CardHeader>
-              <CardContent>
-                <AssetImage
-                  src={p.heatmapUrl}
-                  alt={`Heatmap de ${p.displayName ?? p.id}`}
-                  className="border-border/70 w-full h-auto rounded-lg border transition-transform duration-500 group-hover:scale-[1.015]"
-                  fallback={
-                    <div className="border-border/70 bg-muted text-muted-foreground flex aspect-[4/3] w-full items-center justify-center rounded-lg border text-xs">
-                      Heatmap no disponible
-                    </div>
-                  }
-                />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <HeatmapGallery stats={stats} pitchLengthM={pitchLengthM} />
       </TabsContent>
 
       <TabsContent value="sprints">
@@ -403,25 +381,6 @@ function KpiTile({
         <p className="text-muted-foreground mt-1 truncate text-xs">{hint}</p>
       )}
     </div>
-  );
-}
-
-function TeamBadge({ teamId }: { teamId: string | null }) {
-  if (!teamId) {
-    return <span className="text-muted-foreground text-xs">Sin asignar</span>;
-  }
-  const isA = teamId === "A";
-  return (
-    <Badge
-      variant="outline"
-      className={
-        isA
-          ? "border-rose-400/40 bg-rose-500/10 text-rose-600 dark:text-rose-300"
-          : "border-sky-400/40 bg-sky-500/10 text-sky-600 dark:text-sky-300"
-      }
-    >
-      {teamId}
-    </Badge>
   );
 }
 
