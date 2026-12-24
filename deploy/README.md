@@ -14,7 +14,7 @@ Next proxea al backend.
 - **Build command:** `npm ci && npm run build`
 - **Start command:** `npm start`
 - **Health check:** `/`
-- **Auto deploy:** sí, en cada push a `main`
+- **Auto deploy:** configurado en Render sobre `main` (verificar en Deployments; si no arranca, lanzarlo manualmente)
 
 El servicio está configurado desde el dashboard de Render (no usa
 `render.yaml`).
@@ -43,19 +43,20 @@ proceso reutiliza los rewrites del build anterior.
 
 ## 2. Deploy
 
-El repo está conectado al servicio con auto-deploy: alcanza con pushear a
-`main`.
+El repo está conectado al servicio con auto-deploy configurado en la rama
+`main`, pero puede no dispararse con el push (los deploys recientes se
+lanzaron por API). Después de pushear, revisar Render → servicio →
+**Deployments** y, si no arrancó, deployar manualmente.
 
 ```bash
 git push origin main
 ```
 
-Para deployar manualmente sin un push nuevo, con Render CLI autenticada
-(`render whoami`):
+Deploy manual con Render CLI autenticada (`render whoami`):
 
 ```bash
 render services -o json           # obtener el service id
-render deploys create <service-id> --confirm
+render deploys create <service-id> --confirm --wait
 ```
 
 También se puede usar Dashboard → servicio → **Manual Deploy → Deploy latest
