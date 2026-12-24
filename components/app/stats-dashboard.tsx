@@ -44,7 +44,9 @@ import { EmptyState } from "@/components/app/data-states";
 import { HeatmapGallery } from "@/components/app/heatmap-gallery";
 import { TeamBadge } from "@/components/app/team-badge";
 import { describeSprintAvailability } from "@/lib/format";
-import type { PlayerStats, SprintEvent } from "@/lib/types";
+import type { PlayerStats, SprintEvent, Team } from "@/lib/types";
+
+const EMPTY_TEAMS: Team[] = [];
 
 interface Props {
   stats: PlayerStats[];
@@ -53,6 +55,8 @@ interface Props {
   sprintsReason: string | null;
   /** Pitch length in metres; used to orient the heatmap attack indicator. */
   pitchLengthM?: number;
+  /** Team metadata (custom names) used by the heatmap groups. */
+  teams?: Team[];
 }
 
 const CHART_TOOLTIP_STYLE = {
@@ -71,6 +75,7 @@ export function StatsDashboard({
   sprintsAvailable,
   sprintsReason,
   pitchLengthM = 29,
+  teams = EMPTY_TEAMS,
 }: Props) {
   if (stats.length === 0) {
     return (
@@ -273,7 +278,11 @@ export function StatsDashboard({
       </TabsContent>
 
       <TabsContent value="heatmaps">
-        <HeatmapGallery stats={stats} pitchLengthM={pitchLengthM} />
+        <HeatmapGallery
+          stats={stats}
+          pitchLengthM={pitchLengthM}
+          teams={teams}
+        />
       </TabsContent>
 
       <TabsContent value="sprints">

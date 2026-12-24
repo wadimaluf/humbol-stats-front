@@ -35,10 +35,25 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { PlayerStats } from "@/lib/types";
+import type { PlayerStats, Team } from "@/lib/types";
 
 type AttackDirection = "left" | "right";
 type HeatmapSize = "sm" | "md" | "lg";
+
+interface TeamGroup {
+  key: string;
+  teamId: string | null;
+  players: PlayerStats[];
+}
+
+interface TeamSectors {
+  defensive: number;
+  middle: number;
+  attacking: number;
+}
+
+const EMPTY_TEAMS: Team[] = [];
+const UNASSIGNED_GROUP = "__unassigned__";
 
 const SIZE_OPTIONS: { value: HeatmapSize; label: string }[] = [
   { value: "sm", label: "Chica" },
@@ -84,6 +99,8 @@ interface Props {
   stats: PlayerStats[];
   /** Pitch length in metres, used to centre the attack-direction heuristic. */
   pitchLengthM?: number;
+  /** Team metadata, used for custom group names. */
+  teams?: Team[];
 }
 
 /**
@@ -156,7 +173,87 @@ function computeAttackDirections(
   return { directions, hasTeamOrientation: teams.length > 0 };
 }
 
-export function HeatmapGallery({ stats, pitchLengthM = 29 }: Props) {
+function groupPlayersByTeam(stats: PlayerStats[], teams: Team[]): TeamGroup[] {
+  const buckets = new Map<string, PlayerStats[]>();
+  for (const player of stats) {
+    const key = player.teamId ?? UNASSIGNED_GROUP;
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(player);
+    else buckets.set(key, [player]);
+  }
+
+  const orderedKeys: string[] = [];
+  for (const id of ["A", "B", ...teams.map((team) => team.id)]) {
+    if (buckets.has(id) && !orderedKeys.includes(id)) orderedKeys.push(id);
+  }
+  for (const key of buckets.keys()) {
+    if (key !== UNASSIGNED_GROUP && !orderedKeys.includes(key)) {
+      orderedKeys.push(key);
+    }
+  }
+  if (buckets.has(UNASSIGNED_GROUP)) orderedKeys.push(UNASSIGNED_GROUP);
+
+  return orderedKeys.map((key) => ({
+    key,
+    teamId: key === UNASSIGNED_GROUP ? null : key,
+    players: buckets.get(key) ?? [],
+  }));
+}
+
+function teamLabel(teamId: string | null, teams: Team[]): string {
+  if (!teamId) return "Sin equipo asignado";
+  const customName = teams.find((team) => team.id === teamId)?.name?.trim();
+  return customName || `Equipo ${teamId}`;
+}
+
+/**
+ * Average occupancy per third weighted by tracked time. The backend stores
+ * thirds by pitch x (left / middle / right); swap defensive/attacking when the
+ * team attacks to the left so the labels match its actual direction.
+ */
+function computeTeamSectors(
+  players: PlayerStats[],
+  direction: AttackDirection,
+): TeamSectors | null {
+  let defensiveSum = 0;
+  let middleSum = 0;
+  let attackingSum = 0;
+  let weightSum = 0;
+
+  for (const player of players) {
+    const thirds = player.thirdsPct;
+    if (!thirds) continue;
+    const left = Number(thirds.defensive) || 0;
+    const middle = Number(thirds.middle) || 0;
+    const right = Number(thirds.attacking) || 0;
+    if (left + middle + right <= 0) continue;
+
+    const weight = Math.max(
+      player.spanSeconds || player.visibleSeconds || 0,
+      1,
+    );
+    const [defensive, attacking] =
+      direction === "right" ? [left, right] : [right, left];
+    defensiveSum += defensive * weight;
+    middleSum += middle * weight;
+    attackingSum += attacking * weight;
+    weightSum += weight;
+  }
+
+  const total = defensiveSum + middleSum + attackingSum;
+  if (weightSum === 0 || total <= 0) return null;
+
+  const defensive = Math.round((defensiveSum / total) * 100);
+  const attacking = Math.round((attackingSum / total) * 100);
+  const middle = Math.max(0, 100 - defensive - attacking);
+  return { defensive, middle, attacking };
+}
+
+export function HeatmapGallery({
+  stats,
+  pitchLengthM = 29,
+  teams = EMPTY_TEAMS,
+}: Props) {
   const [size, setSize] = useState<HeatmapSize>("md");
   const [inverted, setInverted] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -175,6 +272,10 @@ export function HeatmapGallery({ stats, pitchLengthM = 29 }: Props) {
   const { directions, hasTeamOrientation } = useMemo(
     () => computeAttackDirections(stats, pitchLengthM),
     [stats, pitchLengthM],
+  );
+  const groups = useMemo(
+    () => groupPlayersByTeam(stats, teams),
+    [stats, teams],
   );
 
   const activePlayer =
@@ -257,8 +358,8 @@ export function HeatmapGallery({ stats, pitchLengthM = 29 }: Props) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted-foreground max-w-xl text-xs leading-relaxed">
-          Hacé clic en un heatmap para ampliarlo. La flecha indica el arco de
-          ataque estimado
+          Los heatmaps están agrupados por equipo. La barra de cada grupo resume
+          su presencia por zona; la flecha indica el arco de ataque estimado
           {hasTeamOrientation
             ? " según la posición media de cada equipo."
             : " por la posición media; asigná equipos en Roster para calcularlo por equipo."}
@@ -301,52 +402,58 @@ export function HeatmapGallery({ stats, pitchLengthM = 29 }: Props) {
         </div>
       </div>
 
-      <div className={cn("grid gap-4", GRID_CLASS[size])}>
-        {stats.map((player) => {
-          const name = player.displayName ?? player.id;
-          const direction = directionFor(player.id);
+      <div className="flex flex-col gap-5">
+        {groups.map((group) => {
+          const direction = directionFor(group.players[0].id);
+          const sectors = computeTeamSectors(group.players, direction);
+          const label = teamLabel(group.teamId, teams);
+          const headingId = `heatmaps-team-${(group.teamId ?? "unassigned").replace(/[^a-zA-Z0-9_-]/g, "-")}`;
           return (
-            <Card
-              key={player.id}
-              className="bg-card/75 group overflow-hidden backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:ring-primary/40"
+            <section
+              key={group.key}
+              aria-labelledby={headingId}
+              className={cn(
+                "rounded-2xl border p-3 sm:p-4",
+                group.teamId === "A"
+                  ? "border-rose-400/25 bg-rose-500/[0.035]"
+                  : group.teamId === "B"
+                    ? "border-sky-400/25 bg-sky-500/[0.035]"
+                    : "border-border/70 bg-card/30",
+              )}
             >
-              <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
-                <CardTitle className="truncate text-sm">{name}</CardTitle>
-                <TeamBadge teamId={player.teamId} />
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  disabled={!player.heatmapUrl}
-                  onClick={() => openPlayer(player.id)}
-                  aria-label={
-                    player.heatmapUrl
-                      ? `Ampliar heatmap de ${name}`
-                      : `Heatmap de ${name} no disponible`
-                  }
-                  className={cn(
-                    "group/pitch relative block w-full rounded-lg outline-none transition-transform duration-300 focus-visible:ring-3 focus-visible:ring-ring/50",
-                    player.heatmapUrl
-                      ? "cursor-zoom-in active:scale-[0.995]"
-                      : "cursor-default",
-                  )}
-                >
-                  <PitchHeatmap
-                    src={player.heatmapUrl}
-                    alt={`Heatmap de ${name}`}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  {group.teamId && <TeamBadge teamId={group.teamId} />}
+                  <h3
+                    id={headingId}
+                    className="font-heading truncate text-base font-semibold sm:text-lg"
+                  >
+                    {label}
+                  </h3>
+                  <span className="text-muted-foreground text-xs">
+                    {group.players.length}{" "}
+                    {group.players.length === 1 ? "jugador" : "jugadores"}
+                  </span>
+                </div>
+                {sectors && (
+                  <TeamSectorsSummary
+                    sectors={sectors}
+                    direction={direction}
                   />
-                  {player.heatmapUrl && (
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/55 p-1.5 text-white opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover/pitch:opacity-100 group-focus-visible/pitch:opacity-100"
-                    >
-                      <Maximize2 className="size-3.5" />
-                    </span>
-                  )}
-                </button>
-                <AttackDirectionBar direction={direction} />
-              </CardContent>
-            </Card>
+                )}
+              </div>
+
+              <div className={cn("mt-4 grid gap-4", GRID_CLASS[size])}>
+                {group.players.map((player) => (
+                  <HeatmapCard
+                    key={player.id}
+                    player={player}
+                    direction={directionFor(player.id)}
+                    onOpen={openPlayer}
+                  />
+                ))}
+              </div>
+            </section>
           );
         })}
       </div>
@@ -449,6 +556,114 @@ export function HeatmapGallery({ stats, pitchLengthM = 29 }: Props) {
           </DialogContent>
         )}
       </Dialog>
+    </div>
+  );
+}
+
+function HeatmapCard({
+  player,
+  direction,
+  onOpen,
+}: {
+  player: PlayerStats;
+  direction: AttackDirection;
+  onOpen: (playerId: string) => void;
+}) {
+  const name = player.displayName ?? player.id;
+  return (
+    <Card className="bg-card/75 group overflow-hidden backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:ring-primary/40">
+      <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
+        <CardTitle className="truncate text-sm">{name}</CardTitle>
+        <TeamBadge teamId={player.teamId} />
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        <button
+          type="button"
+          disabled={!player.heatmapUrl}
+          onClick={() => onOpen(player.id)}
+          aria-label={
+            player.heatmapUrl
+              ? `Ampliar heatmap de ${name}`
+              : `Heatmap de ${name} no disponible`
+          }
+          className={cn(
+            "group/pitch relative block w-full rounded-lg outline-none transition-transform duration-300 focus-visible:ring-3 focus-visible:ring-ring/50",
+            player.heatmapUrl
+              ? "cursor-zoom-in active:scale-[0.995]"
+              : "cursor-default",
+          )}
+        >
+          <PitchHeatmap src={player.heatmapUrl} alt={`Heatmap de ${name}`} />
+          {player.heatmapUrl && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/55 p-1.5 text-white opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover/pitch:opacity-100 group-focus-visible/pitch:opacity-100"
+            >
+              <Maximize2 className="size-3.5" />
+            </span>
+          )}
+        </button>
+        <AttackDirectionBar direction={direction} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function TeamSectorsSummary({
+  sectors,
+  direction,
+}: {
+  sectors: TeamSectors;
+  direction: AttackDirection;
+}) {
+  const attacksLeft = direction === "left";
+  const ariaLabel = `Presencia por zona del equipo: defensa ${sectors.defensive}%, medio ${sectors.middle}%, ataque ${sectors.attacking}%. Ataca hacia el arco ${attacksLeft ? "izquierdo" : "derecho"}.`;
+  return (
+    <div
+      role="img"
+      aria-label={ariaLabel}
+      title={ariaLabel}
+      className="w-full min-w-0 sm:w-64 sm:shrink-0"
+    >
+      <div className="text-muted-foreground mb-1 flex items-center justify-between gap-2 text-[0.65rem]">
+        <span>Presencia por zona</span>
+        <span className="inline-flex items-center gap-1">
+          {attacksLeft ? (
+            <ArrowLeft className="size-3" />
+          ) : (
+            <ArrowRight className="size-3" />
+          )}
+          Ataca {attacksLeft ? "izquierda" : "derecha"}
+        </span>
+      </div>
+      <div className="bg-muted/80 flex h-2 overflow-hidden rounded-full">
+        <span
+          className="bg-sky-500/75"
+          style={{ width: `${sectors.defensive}%` }}
+        />
+        <span
+          className="bg-amber-400/80"
+          style={{ width: `${sectors.middle}%` }}
+        />
+        <span
+          className="bg-rose-500/75"
+          style={{ width: `${sectors.attacking}%` }}
+        />
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[0.65rem] tabular-nums">
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-sky-500/75" />
+          Defensa {sectors.defensive}%
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-amber-400/80" />
+          Medio {sectors.middle}%
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-rose-500/75" />
+          Ataque {sectors.attacking}%
+        </span>
+      </div>
     </div>
   );
 }
