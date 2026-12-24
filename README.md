@@ -60,7 +60,8 @@ To learn more about Next.js, take a look at the following resources:
 - [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
 - [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
 
-## Deploy on Vercel
+## Deploy en Render
 
-El deploy de producción usa Vercel y requiere `BACKEND_URL` (Production y
-Preview). Instrucciones completas en [`deploy/README.md`](deploy/README.md).
+El deploy de producción corre en Render como web service de Node
+(`humbol-stats-web`, rama `main`) y requiere `BACKEND_URL` en las variables de
+entorno. Instrucciones completas en [`deploy/README.md`](deploy/README.md).

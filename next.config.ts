@@ -4,12 +4,12 @@ import type { NextConfig } from "next";
 // must be provided as a real environment variable (next.config runs before
 // .env files are guaranteed to be loaded).
 //
-// On Vercel the rewrites are baked at build time, so a missing BACKEND_URL
+// On Render the rewrites are baked at build time, so a missing BACKEND_URL
 // would silently point production at localhost. Fail the build instead.
-if (process.env.VERCEL && !process.env.BACKEND_URL) {
+if (process.env.RENDER && !process.env.BACKEND_URL) {
   throw new Error(
-    "BACKEND_URL is required on Vercel. Set it in Project Settings → " +
-      "Environment Variables (Production and Preview) and redeploy.",
+    "BACKEND_URL is required on Render. Set it in the service's Environment " +
+      "variables and redeploy.",
   );
 }
 

@@ -1,69 +1,75 @@
-# Deploy del frontend en Vercel
+# Deploy del frontend en Render
 
-El frontend es un Next.js (App Router) que consume la API v1 a través de un
-rewrite `/v1/*` definido en `next.config.ts`. No hay CORS: el navegador siempre
-habla con el dominio de Vercel y el servidor de Next proxea al backend.
+El frontend es un Next.js (App Router) que consume la API a través de un
+rewrite `/v1/*` y `/v2/*` definido en `next.config.ts`. No hay CORS: el
+navegador siempre habla con el dominio de Render del frontend y el servidor de
+Next proxea al backend.
 
-## Requisitos
+## Servicio en Render
 
-- Cuenta en Vercel.
-- CLI instalada (`npm i -g vercel`) o usar el dashboard.
-- Backend ya desplegado (ver `Marito-stats/deploy/backend/README.md`).
+- **Servicio:** `humbol-stats-web` (`srv-dbuh3sijnfac73d7n2ig`)
+- **URL:** https://humbol-stats-web.onrender.com
+- **Repo / rama:** `wadimaluf/humbol-stats-front`, `main`
+- **Runtime:** Node
+- **Build command:** `npm ci && npm run build`
+- **Start command:** `npm start`
+- **Health check:** `/`
+- **Auto deploy:** sí, en cada push a `main`
 
-## 1. Variable de entorno obligatoria
+El servicio está configurado desde el dashboard de Render (no usa
+`render.yaml`).
 
-| Variable | Valor | Entornos |
+## 1. Variables de entorno
+
+| Variable | Valor | Notas |
 |---|---|---|
-| `BACKEND_URL` | `https://<app>.fly.dev` (sin `/` final) | Production y Preview |
+| `BACKEND_URL` | `https://humbol-stats-api.onrender.com` (sin `/` final) | Obligatoria |
+| `INGEST_TOKEN` | token compartido con el backend | Escrituras de roster/partidos |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | OAuth Web client | Drive Picker |
+| `NEXT_PUBLIC_GOOGLE_API_KEY` | API key restringida a Picker | Drive Picker |
+| `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number | Drive Picker |
 
 Sin `BACKEND_URL`, `next.config.ts` **falla el build** cuando detecta
-`process.env.VERCEL`. Esto evita publicar un sitio que apunte silenciosamente a
+`process.env.RENDER`. Esto evita publicar un sitio que apunte silenciosamente a
 `http://localhost:8000`.
 
 ### Importante: los rewrites se fijan en el build
 
-Next resuelve `destination` al compilar. Si cambiás `BACKEND_URL` en Vercel
-tenés que **redeployar** (Deployments → ⋯ → Redeploy) para que el proxy apunte
-al nuevo backend.
+Next resuelve `destination` al compilar. Si cambiás `BACKEND_URL` en el
+dashboard de Render, tenés que hacer un **nuevo build** (guardar con
+**Save, rebuild, and deploy**, o **Manual Deploy → Deploy latest commit**)
+para que el proxy apunte al nuevo backend. Un deploy que solo reinicia el
+proceso reutiliza los rewrites del build anterior.
 
-## 2. Deploy con la CLI
+## 2. Deploy
+
+El repo está conectado al servicio con auto-deploy: alcanza con pushear a
+`main`.
 
 ```bash
-cd ~/Dev/humbol-stats-front
-vercel login
-vercel link                 # crea/elige el proyecto
-
-# Cargar la variable en ambos entornos
-vercel env add BACKEND_URL production
-vercel env add BACKEND_URL preview
-# pegar: https://<app>.fly.dev
-
-vercel --prod               # deploy de producción
+git push origin main
 ```
 
-Para un preview de una rama (por ejemplo, antes de mergear el PR):
+Para deployar manualmente sin un push nuevo, con Render CLI autenticada
+(`render whoami`):
 
 ```bash
-vercel                    # deploy de preview; usa el BACKEND_URL de Preview
+render services -o json           # obtener el service id
+render deploys create <service-id> --confirm
 ```
 
-## 3. Deploy desde el dashboard
+También se puede usar Dashboard → servicio → **Manual Deploy → Deploy latest
+commit**.
 
-1. **Add New → Project** e importar `wadimaluf/humbol-stats-front`.
-2. Framework preset: **Next.js** (autodetectado).
-3. En **Environment Variables**, agregar `BACKEND_URL` para Production y
-   Preview.
-4. Deploy.
+## 3. Verificar
 
-## 4. Verificar
-
-Con la URL que devuelve Vercel (`https://<proyecto>.vercel.app`):
+Con la URL de Render (`https://humbol-stats-web.onrender.com`):
 
 ```bash
-curl -s "https://<proyecto>.vercel.app/v1/health"
-curl -s "https://<proyecto>.vercel.app/v1/matches"
+curl -s "https://humbol-stats-web.onrender.com/v1/health"
+curl -s "https://humbol-stats-web.onrender.com/v1/matches"
 # Un asset proxeado (debe devolver image/png):
-curl -sI "https://<proyecto>.vercel.app/v1/matches/20250701/assets/pitch-image"
+curl -sI "https://humbol-stats-web.onrender.com/v1/matches/20250701/assets/pitch-image"
 ```
 
 Abrir también:
@@ -76,6 +82,9 @@ Abrir también:
 ## Notas
 
 - El deploy es público y sin auth (demo v1).
-- Si el backend escala a cero en Fly, la primera request puede tardar unos
-  segundos.
-- No se necesitan variables de build adicionales.
+- Plan Free: el servicio hiberna tras inactividad y la primera request puede
+  tardar unos segundos en despertarlo. Si responde 429/502/503 durante el cold
+  start, la app reintenta los GET automáticamente.
+- Las variables `NEXT_PUBLIC_*` se inlinean en el build: si cambian, hay que
+  redeployar.
+- El backend también corre en Render (`https://humbol-stats-api.onrender.com`).
